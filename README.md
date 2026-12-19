@@ -20,11 +20,14 @@ The computer estimates its chances from its own cards and public information,
 never from the player's cards or the actual undealt deck. The in-game Learning
 guide covers turn order, bet labels, all-ins and hand rankings with examples.
 
-Complexity starts at 5% (level 1). Winning lets you advance one level or replay.
-A draw or loss offers a retry without changing difficulty. When you choose to
-advance, recent results and move quality or shot accuracy tune the complexity
-within that level. Level 10 is the last level. After any result, you can reset
-that table to level 1 without losing lifetime wins or games played.
+Levels have no final tier. Only winning and selecting Next level advances your
+level; replay, loss and draw keep it. Complexity starts at 5% and is a separate
+measure of opponent strength, capped at 100%. Every six human decisions, recent
+chess move quality, carrom shot accuracy or poker decisions can shift it by one
+percentage point. Early levels limit how hard the opponent can get; moving up
+gradually lifts that limit without a sudden difficulty jump. Resuming preserves
+learning. Reset returns that table to level 1 and 5% but keeps lifetime totals.
+Existing saves retain their old level, complexity and matches.
 
 Build with Gradle 9.3.1, JDK 17+ and Android SDK 36: `gradle assembleDebug`.
 Install the debug APK on an authorized device using `gradle installDebug`.

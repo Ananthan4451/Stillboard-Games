@@ -4,7 +4,9 @@ const labels={chess:'Chess',carrom:'Carrom',poker:'Poker'}, glyph={p:'♟',r:'�
 const blank=()=>({profile:{chess:Progress.fresh(),carrom:Progress.fresh()},games:{}});
 const data=JSON.parse(localStorage.getItem('stillboard.v1')||'null')||blank();
 const save=()=>localStorage.setItem('stillboard.v1',JSON.stringify(data));
-if(!data.profile.poker){data.profile.poker=Progress.fresh();save();}
+if(!data.profile.poker)data.profile.poker=Progress.fresh();
+for(const p of Object.values(data.profile))Progress.migrate(p);
+save();
 let page='home',timer=0,frame=0,sel=-1,legal=[],moving=false,activeShot=null,angle=-Math.PI/2,pos=50,power=78;
 const g=()=>data.games[page], profile=()=>data.profile[page];
 const button=(id,text,cl='secondary')=>`<button id="${id}" class="${cl}">${text}</button>`;
@@ -26,23 +28,23 @@ function home(){
   app.innerHTML=`<header><div class="brand"><i>◆</i>Stillboard</div>${button('profile','Profile')}</header>
   <div class="intro"><small>Personal games club</small><h1>Your table is ready.</h1><p>Three quiet games. One opponent at each table.</p></div>
   <div class="section between"><small>Choose a table</small><small>01 / 03</small></div>
-  ${Object.keys(labels).map((id,i)=>`<button class="card ${id}Card" id="${id}"><span><span class="tag">Table 0${i+1} · Level ${Progress.level(data.profile[id].pct)}</span><strong>${labels[id]}</strong><span class="cta">${data.games[id] && !data.games[id].result?'Resume':'Open'} table →</span></span><span aria-hidden="true" class="art ${id}">${['♞','◉','♠'][i]}</span></button>`).join('')}
+  ${Object.keys(labels).map((id,i)=>`<button class="card ${id}Card" id="${id}"><span><span class="tag">Table 0${i+1} · Level ${data.profile[id].level}</span><strong>${labels[id]}</strong><span class="cta">${data.games[id] && !data.games[id].result?'Resume':'Open'} table →</span></span><span aria-hidden="true" class="art ${id}">${['♞','◉','♠'][i]}</span></button>`).join('')}
   <div class="panel"><small>Club notes</small><h3>At your own pace.</h3><p>Win to pass your level. Move up when you want, or stay for another game.</p></div><small>Offline · Solo play · Always silent</small>`;
   for(const id of ['profile',...Object.keys(labels)])on(id,()=>go(id));
 }
 function tableHeader(){return `<header>${button('back','← Tables','plain')}<div class="brand">Stillboard</div></header>`;}
 function showProfile(){
   app.innerHTML=tableHeader()+`<div class="intro"><small>Private · on this device</small><h1>Your profile</h1><p>Each game learns separately from your recent results and play.</p></div>`+
-  Object.entries(labels).map(([id,label])=>{const p=data.profile[id];return `<section class="panel"><div class="between"><h2>${label}</h2><span class="pill">Level ${Progress.level(p.pct)}</span></div><div class="stats"><div><b>${p.pct}%</b><span>Complexity</span></div><div><b>${p.games}</b><span>Completed</span></div><div><b>${p.wins}</b><span>Won</span></div></div><progress max="100" value="${p.pct}"></progress><p>${p.last}</p></section>`;}).join('')+
-  `<p class="note">Win to pass a level, then choose whether to advance. A loss or draw keeps the same difficulty. Your play helps set the complexity of the next level.</p>`;
+  Object.entries(labels).map(([id,label])=>{const p=data.profile[id];return `<section class="panel"><div class="between"><h2>${label}</h2><span class="pill">Level ${p.level}</span></div><div class="stats"><div><b>${p.pct}%</b><span>Complexity</span></div><div><b>${p.games}</b><span>Completed</span></div><div><b>${p.wins}</b><span>Won</span></div></div><progress max="100" value="${p.pct}"></progress><p>${p.last}</p></section>`;}).join('')+
+  `<p class="note">Levels never end. Win and choose Next level to climb; a loss or draw keeps your level. Complexity adapts during play, at most one percentage point every six chess moves, carrom shots or poker decisions.</p>`;
   on('back',()=>go('home'));
 }
 function chessSetup(){
-  app.innerHTML=tableHeader()+`<section class="intro"><small>Chess · Level ${Progress.level(profile().pct)}</small><h1>Choose your side.</h1><p>White moves first. Your pieces will be closest to you.</p></section><div class="actions">${button('white','Play as White','primary')}${button('black','Play as Black')}</div>`;
+  app.innerHTML=tableHeader()+`<section class="intro"><small>Chess · Level ${profile().level}</small><h1>Choose your side.</h1><p>White moves first. Your pieces will be closest to you.</p></section><div class="actions">${button('white','Play as White','primary')}${button('black','Play as Black')}</div>`;
   on('back',()=>go('home'));
   for(const side of ['white','black'])on(side,()=>{
     const state=Chess.start();
-    data.games.chess={state,humanWhite:side==='white',history:[Chess.key(state)],count:0,quality:0,last:[]};
+    data.games.chess={state,humanWhite:side==='white',history:[Chess.key(state)],last:[]};
     save();openGame();
   });
 }
@@ -51,9 +53,9 @@ function openGame(){
     if(page==='chess'){chessSetup();return;}
     data.games[page]={state:page==='poker'?Poker.start():Carrom.start()};save();
   }
-  app.innerHTML=tableHeader()+`<div class="titlebar"><div><small>Solo table / 0${Object.keys(labels).indexOf(page)+1}</small><h1>${labels[page]}</h1></div><span class="pill">Lv ${Progress.level(profile().pct)} · ${profile().pct}%</span></div><div id="status" role="status" class="status"></div><div id="outcome" class="actions"></div><div id="play"></div><div id="hint" class="hint"></div><div class="actions">${button('help',page==='poker'?'Learning guide':'How to play')}${button('restart','Restart')}</div>`;
+  app.innerHTML=tableHeader()+`<div class="titlebar"><div><small>Solo table / 0${Object.keys(labels).indexOf(page)+1}</small><h1>${labels[page]}</h1></div><span class="pill">${badge()}</span></div><div id="status" role="status" class="status"></div><div id="outcome" class="actions"></div><div id="play"></div><div id="hint" class="hint"></div><div class="actions">${button('help',page==='poker'?'Learning guide':'How to play')}${button('restart','Restart')}</div>`;
   on('back',()=>go('home'));on('help',()=>popup('How to play',page==='chess'?`You play ${g().humanWhite===false?'Black':'White'}. Tap a piece, then a marked square. Checkmate the opposing king to win. Castling, en passant and promotion are supported.`:'You play ivory. Slide to position the striker, touch the board to aim, set power and shoot. Pocket your colour to shoot again. Once your colour is clear, pocket the queen on a later shot to win. An early queen returns; sinking the striker passes the turn.',[['Got it']]));
-  on('restart',()=>popup('Restart this table?','This unfinished game will not affect your profile.',[['Keep playing'],['Restart',newRound]]));
+  on('restart',()=>popup('Restart this table?','Your level and completed-game count will not change.',[['Keep playing'],['Restart',newRound]]));
   outcome();
   if(page==='chess')drawChess();else if(page==='carrom')initCarrom();else {on('help',pokerGuide);drawPoker();}
 }
@@ -79,14 +81,18 @@ function pokerCards(cards){
 function drawPoker(){
   const game=g(),s=game.state,actions=Poker.choices(s);
   const complete=s.done && s.stack.includes(0);
-  if(complete && !game.result)finish(s.stack[0]?'You win the match':'Computer wins the match',s.handsWon/s.hand);
+  if(complete && !game.result)finish(s.stack[0]?'You win the match':'Computer wins the match');
   document.querySelector('#status').textContent=game.result || (s.done?'Hand complete':s.turn?'Computer thinking…':'Your turn')+' · Hand '+s.hand;
   document.querySelector('#hint').textContent=game.result?profile().last:s.note;
   document.querySelector('#play').innerHTML=`<section class="panel felt"><small>Computer · ${s.stack[1]} chips${s.dealer?' · Dealer':''}</small>${pokerCards(s.show?s.hole[1]:[null,null])}
     <div class="community"><div class="between"><small>${['Pre-flop','','','Flop','Turn','River'][s.board.length]}</small><b>Pot ${s.pot}</b></div>${s.board.length?pokerCards(s.board):'<p>Shared cards appear after the first betting round.</p>'}</div>
     <small>You · ${s.stack[0]} chips${s.dealer?'':' · Dealer'}</small>${pokerCards(s.hole[0])}</section>
     ${complete?`<p>${s.note}</p>`:''}<div class="actions">${s.done?(complete?'':button('deal','Deal next hand','primary')):s.turn?'':actions.map(a=>button(a.id,a.text,a.id==='call'||a.id==='check'?'primary':'secondary')).join('')}</div>`;
-  function apply(id){Poker.act(s,id);save();drawPoker();}
+  function apply(id){
+    if(s.turn===0)observe(Poker.decisionQuality(s.hole[0],s.board,actions,s.pot,id));
+    Poker.act(s,id);
+    save();drawPoker();
+  }
   if(s.done){if(!complete)on('deal',()=>{Poker.deal(s);save();drawPoker();});}
   else if(!s.turn){for(const a of actions)on(a.id,()=>apply(a.id));}
   else {clearTimeout(timer);timer=setTimeout(()=>apply(Poker.choose(s.hole[1],s.board,actions,s.pot,s.raises/Math.max(1,s.decisions),profile().pct)),480);}
@@ -99,18 +105,23 @@ function outcome(){
   const result=g().result;
   document.querySelector('#restart').hidden=!!result;
   if(!result)return;
-  const won=result.startsWith('You win'),level=Progress.level(profile().pct);
-  const next=won && level<10;
+  const won=result.startsWith('You win'),level=profile().level;
+  const next=won;
   document.querySelector('#outcome').innerHTML=(next?button('advance','Next: level '+(level+1),'primary'):'')+
     button('replay',won?'Play again':'Retry level '+level,next?'secondary':'primary')+button('reset','Reset level');
   if(next)on('advance',()=>{if(Progress.advance(profile(),won))newRound();});
   on('replay',newRound);
   on('reset',()=>popup('Return to level 1?',`Only ${labels[page]} will reset. Your wins and completed games stay in your profile.`,[['Cancel'],['Reset level',()=>{Progress.reset(profile());newRound();}]]));
 }
-function finish(result,quality){
+function badge(){return `Lv ${profile().level} · ${profile().pct}%`;}
+function observe(quality){
+  Progress.observe(profile(),quality);
+  document.querySelector('.titlebar .pill').textContent=badge();
+}
+function finish(result){
   g().result=result;
-  Progress.record(profile(),result.startsWith('You win')?1:result.startsWith('Draw')?0.5:0,quality);
-  save();document.querySelector('.pill').textContent=`Lv ${Progress.level(profile().pct)} · ${profile().pct}%`;
+  Progress.record(profile(),result.startsWith('You win')?1:result.startsWith('Draw')?0.5:0);
+  save();
   outcome();
 }
 const square=i=>'abcdefgh'[i%8]+(8-(i>>3));
@@ -136,12 +147,12 @@ function commitChess(m){
   const game=g(),s=game.state;
   if(s.w===(game.humanWhite!==false)){
     const ranks=Chess.ranked(s,2),chosen=ranks.find(r=>r.m.join()===m.join());
-    game.quality+=Math.max(0,1-(ranks[0].v-chosen.v)/220);game.count++;
+    observe(Math.max(0,1-(ranks[0].v-chosen.v)/220));
   }
   game.state=Chess.play(s,m);game.last=m.slice(0,2);sel=-1;
   game.history.push(Chess.key(game.state));
   const result=Chess.end(game.state,game.history,game.humanWhite!==false);
-  if(result)finish(result,game.quality/Math.max(1,game.count));else save();
+  if(result)finish(result);else save();
   drawChess();
 }
 function initCarrom(){
@@ -180,8 +191,10 @@ function fire(str,a,p){
     let active=true;
     while(carry>=1/120 && active){active=Carrom.step(s,activeShot,1/120);carry-=1/120;}
     if(active){paint();frame=requestAnimationFrame(tick);}else{
-      moving=false;const result=Carrom.settle(s,activeShot);activeShot=null;
-      if(result)finish(result,Math.min(1,(s.hits*0.45+s.pots*1.65)/Math.max(1,s.shots)));else save();
+      moving=false;const player=s.player,hits=s.hits,pots=s.pots;
+      const result=Carrom.settle(s,activeShot);activeShot=null;
+      if(player)observe(result || s.pots>pots?1:s.hits>hits?.65:0);
+      if(result)finish(result);else save();
       carromTurn();
     }
   }

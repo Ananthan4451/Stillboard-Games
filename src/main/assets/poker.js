@@ -77,20 +77,33 @@ const Poker=(()=>{
       s.bet=[0,0];s.acted=false;s.bets=0;s.turn=1-s.dealer;
     }else s.acted=true;
   }
-  // Only public information and the computer's own cards enter its decision.
-  function choose(hole,board,actions,pot,aggression,pct){
+  function equity(hole,board,trials){
     const unknown=pack().filter(c=>!hole.includes(c) && !board.includes(c));
-    const trials=8+Math.round(pct*.65);let wins=0;
+    let wins=0;
     for(let n=0;n<trials;n++){
       const d=shuffle(unknown.slice()),opp=[d.pop(),d.pop()],community=board.slice();
       while(community.length<5)community.push(d.pop());
       const a=value([...hole,...community]),b=value([...opp,...community]);wins+=a>b?1:a===b?.5:0;
     }
-    const strength=wins/trials+(Math.random()-.5)*.55*(1-pct/100);
+    return wins/trials;
+  }
+  // A rough decision signal from the acting player's perspective, not the eventual deal.
+  function decisionQuality(hole,board,actions,pot,id){
+    const chance=equity(hole,board,32);
+    const call=actions.find(a=>a.id==='call')?.cost || 0;
+    const margin=chance-call/(pot+call);
+    if(id==='fold')return Math.max(0,Math.min(1,.7-margin*1.6));
+    if(id==='raise')return Math.min(1,.25+chance);
+    if(id==='check')return chance>.8?.55:.7;
+    return Math.max(0,Math.min(1,.6+margin));
+  }
+  // Only public information and the computer's own cards enter its decision.
+  function choose(hole,board,actions,pot,aggression,pct){
+    const strength=equity(hole,board,8+Math.round(pct*.65))+(Math.random()-.5)*.55*(1-pct/100);
     const has=id=>actions.find(a=>a.id===id),call=has('call');
     if(has('raise') && (strength>.74-aggression*.1*pct/100 || Math.random()<.05*pct/100))return 'raise';
     if(call && strength<call.cost/(pot+call.cost)+.08)return 'fold';
     return call?'call':'check';
   }
-  return {start,deal,choices,act,choose,value,category};
+  return {start,deal,choices,act,choose,decisionQuality,value,category};
 })();

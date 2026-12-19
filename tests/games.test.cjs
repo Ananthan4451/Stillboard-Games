@@ -101,12 +101,40 @@ test('only an explicit advance after winning changes level; reset keeps lifetime
     assert.equal(p.pct,5);
     if(result!==1)assert.equal(progress.advance(p,false),false);
   }
-  for(let level=2;level<=10;level++){
+  for(let level=2;level<=151;level++){
     assert.ok(progress.advance(p,true));
-    assert.equal(progress.level(p.pct),level);
+    assert.equal(p.level,level);
     progress.record(p,1,1);
   }
-  assert.equal(progress.advance(p,true),false);
   progress.reset(p);
-  assert.deepEqual([p.pct,p.games,p.wins],[5,13,11]);
+  assert.deepEqual([p.level,p.pct,p.games,p.wins],[1,5,154,152]);
+});
+
+test('live complexity changes slowly, is bounded, and never advances a level',()=>{
+  const p=progress.fresh();
+  for(let n=0;n<5;n++)progress.observe(p,1);
+  assert.equal(p.pct,5);
+  progress.observe(p,1);assert.equal(p.pct,6);
+  for(let n=0;n<120;n++)progress.observe(p,1);
+  assert.equal(p.pct,9);assert.equal(p.level,1);
+  for(let n=0;n<120;n++)progress.observe(p,0);
+  assert.equal(p.pct,5);
+  p.level=200;
+  for(let n=0;n<900;n++)progress.observe(p,1);
+  assert.equal(p.pct,100);assert.equal(p.level,200);
+});
+
+test('old profiles retain their level, complexity and stats across migration and reload',()=>{
+  const p={pct:94,games:49,wins:32,form:.8};
+  progress.migrate(p);
+  assert.deepEqual([p.level,p.pct,p.games,p.wins],[10,94,49,32]);
+  progress.observe(p,1);progress.advance(p,true);
+  const loaded=JSON.parse(JSON.stringify(p));progress.migrate(loaded);
+  assert.equal(loaded.level,11);assert.equal(loaded.samples,1);
+});
+
+test('poker rates folding a guaranteed winner below raising before seeing any opponent cards',()=>{
+  const actions=[{id:'call',cost:10},{id:'fold'},{id:'raise'}],args=[[12,11],[10,9,8,14,27],actions,50];
+  assert.equal(poker.decisionQuality(...args,'raise'),1);
+  assert.equal(poker.decisionQuality(...args,'fold'),0);
 });
